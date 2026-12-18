@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#08090d">
+<title>NEBULA — GPU Benchmark</title>
+<style>
+:root{--bg:#08090d;--panel:#11131b;--line:#252938;--muted:#9299ad;--cyan:#57e6ff;--purple:#a879ff;--green:#65f0b1}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% 0%,#17152a 0%,var(--bg) 48%);color:#f4f5fb;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
+header{display:flex;align-items:center;justify-content:space-between;padding:18px 20px;border-bottom:1px solid #ffffff12;max-width:1100px;margin:auto}
+.logo{font-weight:900;letter-spacing:3px;font-size:19px}.logo span{color:var(--cyan)}.live{font-size:11px;color:var(--green);border:1px solid #65f0b144;border-radius:20px;padding:6px 10px}
+main{max-width:1100px;margin:auto;padding:24px 16px 50px}.intro{text-align:center;margin:8px 0 20px}.intro h1{font-size:clamp(25px,5vw,42px);margin:0 0 8px;letter-spacing:-1px}.intro p{color:var(--muted);margin:0;font-size:14px}
+.visual{position:relative;background:#030408;border:1px solid #292d3b;border-radius:18px;overflow:hidden;height:min(62vw,430px);min-height:270px;box-shadow:0 20px 70px #0009}
+canvas{display:block;width:100%;height:100%}.visual:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,transparent 65%,#030408aa)}
+.visual-label{position:absolute;z-index:2;top:14px;left:14px;font-size:10px;letter-spacing:2px;color:#aab2c8;background:#10131dbb;border:1px solid #ffffff20;border-radius:6px;padding:7px 9px}
+.visual-bottom{position:absolute;z-index:2;bottom:14px;left:16px;right:16px;display:flex;justify-content:space-between;color:#aeb5c8;font-size:11px;direction:ltr}
+.controls{display:grid;grid-template-columns:1.1fr 1fr 1fr;gap:12px;margin-top:15px}
+.panel{background:linear-gradient(145deg,#151823,#0e1017);border:1px solid var(--line);border-radius:13px;padding:15px}
+.panel label{display:block;color:var(--muted);font-size:12px;margin-bottom:9px}
+select,button{font:inherit}select{width:100%;background:#090b12;color:#fff;border:1px solid #33394b;padding:10px;border-radius:8px;outline:none}
+button{border:0;border-radius:10px;padding:13px 16px;font-weight:800;cursor:pointer;color:#071016;background:linear-gradient(100deg,var(--cyan),#a3f4ff);width:100%;box-shadow:0 5px 25px #57e6ff22}
+button.secondary{background:#202434;color:#e8ebf7;border:1px solid #343b50;box-shadow:none}
+button:disabled{opacity:.45;cursor:not-allowed}.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:15px}
+.metric{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:16px;min-width:0}
+.metric .name{color:var(--muted);font-size:11px}.metric .value{font-size:clamp(22px,4vw,32px);font-weight:850;direction:ltr;text-align:right;margin-top:7px;white-space:nowrap}.unit{font-size:11px;color:var(--muted);font-weight:500}
+.progress{height:6px;background:#272b38;border-radius:10px;margin-top:14px;overflow:hidden}.bar{height:100%;width:0;background:linear-gradient(90deg,var(--purple),var(--cyan));transition:width .2s}
+.status{display:flex;justify-content:space-between;gap:10px;color:var(--muted);font-size:12px;margin-top:8px}
+.note{color:#81899e;font-size:11px;line-height:1.8;margin:18px 2px 0}
+footer{text-align:center;color:#626a7e;font-size:10px;padding:25px}
+@media(max-width:650px){header{padding:15px}.controls{grid-template-columns:1fr 1fr}.controls .panel:first-child{grid-column:1/-1}.metrics{grid-template-columns:1fr 1fr}.visual{height:68vw;min-height:250px}.metric{padding:13px}}
+</style>
+</head>
+<body>
+<header><div class="logo">NEBULA<span>.</span></div><div class="live">● GPU TEST LAB</div></header>
+<main>
+<section class="intro"><h1>اختبر قوة رسومات جهازك</h1><p>اختبار رسومي تفاعلي يقيس سلاسة العرض وأداء المتصفح</p></section>
+<section class="visual">
+ <canvas id="screen"></canvas>
+ <div class="visual-label">REAL-TIME 3D RENDER</div>
+ <div class="visual-bottom"><span id="renderInfo">WEBGL2 • INITIALIZING</span><span>NEBULA ENGINE</span></div>
+</section>
+<section class="controls">
+ <div class="panel"><label for="duration">مدة الاختبار</label><select id="duration"><option value="30">30 ثانية</option><option value="60" selected>60 ثانية</option><option value="120">120 ثانية</option></select></div>
+ <div class="panel"><label for="quality">جودة الرسومات</label><select id="quality"><option value=".65">متوسطة</option><option value="1" selected>عالية</option><option value="1.35">قصوى</option></select></div>
+ <div class="panel"><label>حالة الاختبار</label><div id="state" style="font-weight:800;font-size:14px;padding:8px 0">جاهز للبدء</div></div>
+</section>
+<div class="actions"><button id="start">▶ ابدأ الاختبار</button><button id="reset" class="secondary">↻ إعادة ضبط</button></div>
+<div class="progress"><div class="bar" id="bar"></div></div>
+<div class="status"><span id="progressText">0% مكتمل</span><span id="timer">60 ثانية</span></div>
+<section class="metrics">
+ <div class="metric"><div class="name">معدل الإطارات</div><div class="value" id="fps">— <span class="unit">FPS</span></div></div>
+ <div class="metric"><div class="name">متوسط FPS</div><div class="value" id="avg">— <span class="unit">FPS</span></div></div>
+ <div class="metric"><div class="name">زمن الإطار</div><div class="value" id="frame">— <span class="unit">ms</span></div></div>
+ <div class="metric"><div class="name">نقاط الأداء</div><div class="value" id="score">—</div></div>
+</section>
+<p class="note">ملاحظة: النتائج تقديرية وتعكس أداء الرسم داخل متصفحك، وليست قياساً مخبرياً لقوة بطاقة الرسومات. قد تتأثر بالحرارة، والبطارية، والتطبيقات المفتوحة، ودعم WebGL. لا تغلق الصفحة أثناء الاختبار للحصول على نتيجة أدق.</p>
+</main>
+<footer>NEBULA BENCHMARK • BROWSER GRAPHICS TEST</footer>
+<script>
+const canvas=document.getElementById('screen'),gl=canvas.getContext('webgl2',{antialias:false,alpha:false,powerPreference:'high-performance'});
+const $=id=>document.getElementById(id);
+let program,loc={},running=false,startAt=0,last=0,frames=0,windowFrames=0,lastSample=0,fpsNow=0,samples=[],raf=0,duration=60,elapsed=0;
+const vertex=`#version 300 es
+in vec2 p; out vec2 uv; void main(){uv=p*.5+.5;gl_Position=vec4(p,0.,1.);}`;
+const fragment=`#version 300 es
+precision highp float;
+in vec2 uv; out vec4 color;
+uniform float t; uniform vec2 resolution; uniform float quality;
+float mapScene(vec3 p,out vec3 trap){
+ vec3 z=p; float dr=1.; float r=0.; trap=vec3(9.);
+ for(int i=0;i<9;i++){
+  r=length(z); trap=min(trap,abs(z));
+  if(r>3.)break;
+  float theta=acos(clamp(z.z/(r+1e-6),-1.,1.));
+  float phi=atan(z.y,z.x);
+  float power=7.0;
+  float zr=pow(r,power);
+  dr=pow(r,power-1.)*power*dr+1.;
+  theta*=power; phi*=power;
+  z=zr*vec3(sin(theta)*cos(phi),sin(theta)*sin(phi),cos(theta))+p;
+ }
+ return .5*log(max(r,1e-5))*r/dr;
+}
+vec3 palette(float x){return .5+.5*cos(6.28318*(vec3(0.,.33,.67)+x));}
+void main(){
+ vec2 q=(uv-.5)*vec2(resolution.x/resolution.y,1.);
+ float a=t*.22;
+ vec3 ro=vec3(3.3*sin(a),1.5*sin(a*.7),3.3*cos(a));
+ vec3 target=vec3(0.);
+ vec3 ww=normalize(target-ro),uu=normalize(cross(ww,vec3(0.,1.,0.))),vv=cross(uu,ww);
+ vec3 rd=normalize(q.x*uu+q.y*vv+1.65*ww);
+ float total=0.; vec3 trap=vec3(0.); float hit=0.;
+ for(int i=0;i<90;i++){
+  vec3 p=ro+rd*total; vec3 tr;
+  float d=mapScene(p,tr); trap=tr;
+  if(d<.0015){hit=1.;break;}
+  total+=max(d*.72,.001);
+  if(total>9.)break;
+ }
+ vec3 col=vec3(0.);
+ if(hit>.5){
+  vec3 p=ro+rd*total; vec3 tr;
+  float e=.002;
+  vec3 dummy;
+  float dx=mapScene(p+vec3(e,0,0),dummy)-mapScene(p-vec3(e,0,0),dummy);
+  float dy=mapScene(p+vec3(0,e,0),dummy)-mapScene(p-vec3(0,e,0),dummy);
+  float dz=mapScene(p+vec3(0,0,e),dummy)-mapScene(p-vec3(0,0,e),dummy);
+  vec3 n=normalize(vec3(dx,dy,dz));
+  float light=max(dot(n,normalize(vec3(-.5,1.,-.7))),0.);
+  float hue=length(trap)*2.2+t*.06+total*.12;
+  col=palette(hue)*(.22+.95*light);
+  col+=palette(hue+.2)*pow(1.-max(dot(n,-rd),0.),3.)*.3;
+  col*=1.25/(1.+total*.12);
+ }
+ float glow=exp(-length(q)*2.2)*.035;
+ col+=vec3(.12,.035,.3)*glow;
+ col=pow(max(col,0.),vec3(.85));
+ color=vec4(col,1.);
+}`;
+function init(){
+ if(!gl){$('state').textContent='WebGL2 غير مدعوم';$('renderInfo').textContent='WEBGL2 NOT AVAILABLE';$('start').disabled=true;return;}
+ const compile=(type,src)=>{let s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw gl.getShaderInfoLog(s);return s;};
+ try{
+ program=gl.createProgram();gl.attachShader(program,compile(gl.VERTEX_SHADER,vertex));gl.attachShader(program,compile(gl.FRAGMENT_SHADER,fragment));gl.linkProgram(program);
+ if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw gl.getProgramInfoLog(program);
+ gl.useProgram(program);let b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,-1,1,1,-1,1,1]),gl.STATIC_DRAW);
+ let p=gl.getAttribLocation(program,'p');gl.enableVertexAttribArray(p);gl.vertexAttribPointer(p,2,gl.FLOAT,false,0,0);
+ ['t','resolution','quality'].forEach(k=>loc[k]=gl.getUniformLocation(program,k));
+ $('renderInfo').textContent='WEBGL2 • ACTIVE';
+ }catch(e){$('state').textContent='تعذر تشغيل محرك الرسومات';$('renderInfo').textContent='SHADER ERROR';console.error(e);return;}
+ resize();window.addEventListener('resize',resize);draw();
+}
+function resize(){
+ if(!gl)return;let dpr=Math.min(devicePixelRatio||1,2),scale=running?Number($('quality').value):.8;
+ let w=Math.max(1,Math.floor(canvas.clientWidth*dpr*scale)),h=Math.max(1,Math.floor(canvas.clientHeight*dpr*scale));
+ canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h);
+}
+function draw(now=0){
+ if(!gl)return;
+ gl.useProgram(program);gl.uniform1f(loc.t,now/1000);gl.uniform2f(loc.resolution,canvas.width,canvas.height);gl.uniform1f(loc.quality,1);gl.drawArrays(gl.TRIANGLES,0,6);
+ raf=requestAnimationFrame(draw);
+}
+function updateMetrics(){
+ let avg=samples.length?samples.reduce((a,b)=>a+b,0)/samples.length:0;
+ $('fps').innerHTML=(fpsNow||0).toFixed(0)+' <span class="unit">FPS</span>';
+ $('avg').innerHTML=(avg||0).toFixed(1)+' <span class="unit">FPS</span>';
+ $('frame').innerHTML=(fpsNow?1000/fpsNow:0).toFixed(1)+' <span class="unit">ms</span>';
+ $('score').textContent=avg?Math.round(avg*duration*1.7):'—';
+}
+function tick(now){
+ if(!running)return;
+ if(!last)last=now;
+ frames++;windowFrames++;
+ if(now-lastSample>=1000){fpsNow=windowFrames*1000/(now-lastSample);samples.push(fpsNow);windowFrames=0;lastSample=now;updateMetrics();}
+ elapsed=(now-startAt)/1000;let pct=Math.min(100,elapsed/duration*100);
+ $('bar').style.width=pct+'%';$('progressText').textContent=Math.floor(pct)+'% مكتمل';
+ $('timer').textContent=Math.max(0,Math.ceil(duration-elapsed))+' ثانية';
+ if(elapsed>=duration){finish();return;}
+ last=now;requestAnimationFrame(tick);
+}
+function finish(){running=false;$('state').textContent='اكتمل الاختبار';$('start').disabled=false;$('start').textContent='▶ ابدأ اختباراً جديداً';$('timer').textContent='انتهى الاختبار';updateMetrics();}
+$('start').addEventListener('click',()=>{
+ if(!gl||running)return;duration=Number($('duration').value);running=true;startAt=performance.now();lastSample=startAt;windowFrames=0;frames=0;samples=[];fpsNow=0;elapsed=0;resize();
+ $('state').textContent='جارٍ الاختبار…';$('start').disabled=true;$('start').textContent='الاختبار يعمل';$('bar').style.width='0%';updateMetrics();requestAnimationFrame(tick);
+});
+$('reset').addEventListener('click',()=>{running=false;$('start').disabled=false;$('start').textContent='▶ ابدأ الاختبار';$('state').textContent='جاهز للبدء';$('bar').style.width='0%';$('progressText').textContent='0% مكتمل';$('timer').textContent=$('duration').value+' ثانية';['fps','avg','frame'].forEach(id=>$(id).innerHTML='— <span class="unit">'+(id==='frame'?'ms':'FPS')+'</span>');$('score').textContent='—';samples=[];fpsNow=0;resize();});
+$('quality').addEventListener('change',()=>{if(!running)resize();});
+$('duration').addEventListener('change',()=>{if(!running)$('timer').textContent=$('duration').value+' ثانية';});
+init();
+</script>
+</body>
+</html>
